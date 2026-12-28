@@ -57,6 +57,28 @@
   <div id="boot"><img src="assets/assets/images/novelsoft_logo.png" alt="NovelSoft" width="1014" height="144"></div>
   <script>
     addEventListener('flutter-first-frame', () => document.getElementById('boot').remove(), { once: true });
+
+    // Flutter는 글꼴 받기가 한 번만 끊겨도 일반 글꼴로 시작한다. 끊기면 세 번까지 다시 받는다.
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input, document.baseURI);
+      if (!url.href.startsWith(new URL('assets/', document.baseURI).href)) {
+        return originalFetch(input, init);
+      }
+      for (const delay of [300, 1000, 2000, null]) {
+        try {
+          const response = await originalFetch(input, init);
+          if (response.status < 500 || delay === null) {
+            // 내용을 받다가 끊기는 경우도 잡도록 끝까지 받은 뒤 넘긴다
+            const { status, statusText, headers } = response;
+            return new Response(await response.arrayBuffer(), { status, statusText, headers });
+          }
+        } catch (error) {
+          if (delay === null) throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    };
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
